@@ -6,7 +6,8 @@
 
   --color-bg: #0b0f14;
   --color-panel: #11161d;
-  --color-panel-2: #161c25;
+  --color-panel-2: #1a212b;
+  --color-panel-3: #222a35;
   --color-line: #232c38;
   --color-line-soft: #1a222c;
   --color-fg: #e6edf3;
@@ -27,16 +28,18 @@
 }
 
 @layer components {
-  .num { @apply font-mono; font-variant-numeric: tabular-nums; }
-  .panel { @apply rounded-xl border border-line bg-panel; }
-  .label { @apply text-[11px] font-medium uppercase tracking-[0.08em] text-fg-muted; }
+  /* Figures: the text face, digits aligned. Mono is kept for real data (.code). */
+  .num { font-variant-numeric: tabular-nums; }
+  .code { @apply font-mono; }
+  /* A region set apart with a solid fill, never an outline. */
+  .panel { @apply rounded-md bg-panel; }
   .btn {
-    @apply inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex h-9 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50;
   }
   .btn-primary { @apply bg-accent text-accent-ink hover:bg-cyan-300; }
-  .btn-ghost { @apply border border-line text-fg-soft hover:border-fg-muted hover:text-fg; }
+  .btn-ghost { @apply bg-panel-2 text-fg-soft hover:bg-panel-3 hover:text-fg; }
   .field {
-    @apply w-full rounded-lg border border-line bg-bg px-3 text-sm text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none;
+    @apply w-full rounded-md border border-line bg-bg px-3 text-sm text-fg placeholder:text-fg-muted focus:border-accent focus:outline-none;
   }
 }
 

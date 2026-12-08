@@ -18,6 +18,7 @@ const STEPS = [
 export default function App() {
   const [text, setText] = useState(SAMPLES[0].items.join('\n'));
   const [pending, setPending] = useState<Set<ServiceKey>>(new Set());
+  const [probing, setProbing] = useState<Set<ServiceKey>>(new Set());
   const [last, setLast] = useState<Partial<Record<ServiceKey, Call>>>({});
   const [data, setData] = useState<ServiceData>({});
   const [ranItems, setRanItems] = useState<string[]>([]);
@@ -35,15 +36,25 @@ export default function App() {
   const log = useCallback((c: Call) => setCalls((all) => [c, ...all].slice(0, 60)), []);
   const items = useMemo(() => toItems(text), [text]);
 
-  const refreshHealth = useCallback(async () => {
+  // The proxy's real health checks. Shown on the diagram as faint packets.
+  const refreshHealth = useCallback(async (quiet = false) => {
     const d = await discover();
-    log(d);
+    if (!quiet) log(d);
     setDiscovered(d.ok ? (d.data?.totalServices ?? null) : null);
+    setProbing(new Set(SERVICES.map((s) => s.key)));
     await Promise.all(
       SERVICES.map(async (s) => {
+        const started = performance.now();
         const h = await checkHealth(s.key);
+        // Keep the probe visible long enough to see, even on a fast local network.
+        await new Promise((r) => setTimeout(r, Math.max(0, 700 - (performance.now() - started))));
         const ok = h.ok && h.data?.endpoints.some((e) => e.status === 'healthy');
         setHealth((prev) => ({ ...prev, [s.key]: ok ? 'healthy' : 'unhealthy' }));
+        setProbing((prev) => {
+          const next = new Set(prev);
+          next.delete(s.key);
+          return next;
+        });
       }),
     );
   }, [log]);
@@ -57,8 +68,12 @@ export default function App() {
   useEffect(() => {
     refreshHealth();
     refreshMonitor();
-    const t = setInterval(refreshMonitor, 60_000);
-    return () => clearInterval(t);
+    const health = setInterval(() => refreshHealth(true), 30_000);
+    const monitor = setInterval(refreshMonitor, 60_000);
+    return () => {
+      clearInterval(health);
+      clearInterval(monitor);
+    };
   }, [refreshHealth, refreshMonitor]);
 
   async function run(list = items) {
@@ -123,10 +138,10 @@ export default function App() {
 
   return (
     <div className="min-h-dvh">
-      <header className="border-b border-line">
+      <header>
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6">
           <img src="/favicon.svg" alt="" className="size-7" />
-          <span className="font-semibold tracking-tight">IP Checker</span>
+          <span className="font-semibold">IP Checker</span>
           <span className="hidden text-sm text-fg-muted sm:inline">7 microservices · 4 languages · 1 reverse proxy</span>
           <a href={REPO} className="ml-auto text-sm text-fg-soft hover:text-fg">
             Source on GitHub
@@ -134,10 +149,10 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-7xl gap-5 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_480px]">
+      <main className="mx-auto grid max-w-7xl gap-5 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="min-w-0 space-y-5">
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Check a list of IP addresses</h1>
+            <h1 className="text-2xl font-semibold sm:text-3xl">Check a list of IP addresses</h1>
             <p className="mt-2 max-w-2xl text-fg-soft">
               Each question is answered by a different microservice in a different language. The diagram shows every
               request travelling through the gateway and reverse proxy, and how long each service took.
@@ -151,7 +166,7 @@ export default function App() {
             <div className="space-y-3 p-4">
               <textarea
                 aria-label="IP addresses, one per line or comma-separated"
-                className="field num min-h-36 resize-y py-2.5 leading-relaxed"
+                className="field code min-h-36 resize-y py-2.5 leading-relaxed"
                 value={text}
                 onChange={(e) => {
                   setText(e.target.value);
@@ -170,7 +185,7 @@ export default function App() {
                   <button
                     key={s.label}
                     type="button"
-                    className="h-8 rounded-md border border-line px-2.5 text-xs text-fg-soft hover:border-fg-muted hover:text-fg"
+                    className="h-8 rounded-md bg-panel-2 px-2.5 text-xs text-fg-soft hover:bg-panel-3 hover:text-fg"
                     onClick={() => setText(s.items.join('\n'))}
                   >
                     {s.label}
@@ -189,7 +204,7 @@ export default function App() {
               <div className="space-y-4 p-4">
                 <SummaryCards summary={summary} />
                 {rows.length > 0 && (
-                  <div className="-mx-4 border-t border-line">
+                  <div className="-mx-4">
                     <ResultsTable rows={rows} />
                   </div>
                 )}
@@ -207,29 +222,34 @@ export default function App() {
           </div>
         </div>
 
-        <aside className="space-y-5 lg:sticky lg:top-6 lg:self-start">
+        <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
           <Panel
             title="Live architecture"
             aside={
-              <button type="button" onClick={refreshHealth} className="text-xs text-fg-muted hover:text-fg" title="Run the proxy's health checks again">
+              <button type="button" onClick={() => refreshHealth()} className="text-xs text-fg-muted hover:text-fg" title="Run the proxy's health checks again">
                 {discovered === null ? 'Proxy unreachable' : `${healthy}/${discovered} healthy`} · recheck
               </button>
             }
           >
-            <div className="p-3">
-              <Diagram pending={pending} last={last} health={health} pulse={pulse} monitorOk={monitorDown ? false : undefined} />
+            <div className="px-3 pt-3 pb-2">
+              <Diagram pending={pending} probing={probing} last={last} health={health} pulse={pulse} monitorOk={monitorDown ? false : undefined} />
             </div>
-            <ol className="grid gap-px border-t border-line bg-line sm:grid-cols-2">
-              {STEPS.map(([title, body], i) => (
-                <li key={title} className="bg-panel p-3">
-                  <p className="text-xs font-medium">
-                    <span className="num mr-1.5 text-accent">{i + 1}</span>
-                    {title}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-fg-muted">{body}</p>
-                </li>
-              ))}
-            </ol>
+            <p className="px-4 pb-1 text-xs leading-relaxed text-fg-muted">
+              Grey dots are the proxy's own health checks, every 30 seconds. Hover a service to see what it does.
+            </p>
+            <details className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-xs text-fg-soft hover:text-fg">
+                How a request travels
+                <span className="text-fg-muted transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
+              </summary>
+              <ol className="list-decimal space-y-2 pr-4 pb-3 pl-9 text-xs leading-relaxed marker:text-fg-muted">
+                {STEPS.map(([title, body]) => (
+                  <li key={title}>
+                    <span className="font-medium text-fg">{title}:</span> <span className="text-fg-muted">{body}</span>
+                  </li>
+                ))}
+              </ol>
+            </details>
           </Panel>
 
           <Panel title="Monitor" aside={<span className="text-xs text-fg-muted">automated checks</span>}>
