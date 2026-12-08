@@ -7,7 +7,7 @@ import { byKey, LANGUAGES, type ServiceKey } from '../lib/services';
 export function Panel({ title, aside, children, className = '' }: { title: string; aside?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`panel ${className}`}>
-      <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+      <header className="flex items-baseline justify-between gap-3 px-4 pt-4 pb-2">
         <h2 className="text-sm font-semibold">{title}</h2>
         {aside}
       </header>
@@ -25,9 +25,9 @@ export function SummaryCards({ summary }: { summary: Summary }) {
     ['Bogons', summary.bogons, 'Bogon filter · Node'],
   ];
   return (
-    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-5">
       {cards.map(([label, value, from]) => (
-        <div key={label} className="rounded-lg border border-line bg-panel-2 px-3 py-2.5">
+        <div key={label}>
           <dt className="text-xs text-fg-muted">{label}</dt>
           <dd className="num mt-0.5 text-xl font-medium">
             {label === 'IPv4 / IPv6'
@@ -44,9 +44,9 @@ export function SummaryCards({ summary }: { summary: Summary }) {
 }
 
 const REPUTATION = {
-  ok: { text: 'Routable', className: 'bg-emerald-400/10 text-ok' },
-  bogon: { text: 'Bogon', className: 'bg-red-400/10 text-bad' },
-  invalid: { text: 'Invalid', className: 'bg-zinc-500/15 text-fg-muted' },
+  ok: { text: 'Routable', className: 'text-ok' },
+  bogon: { text: 'Bogon', className: 'text-bad' },
+  invalid: { text: 'Invalid', className: 'text-fg-muted' },
 };
 
 export function ResultsTable({ rows }: { rows: Row[] }) {
@@ -70,7 +70,7 @@ export function ResultsTable({ rows }: { rows: Row[] }) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.03, duration: 0.2 }}
             >
-              <td className="num py-2.5 pr-3 pl-4 break-all">{r.ip}</td>
+              <td className="code py-2.5 pr-3 pl-4 break-all">{r.ip}</td>
               <td className="px-3">
                 {r.valid === undefined ? '—' : r.valid ? <span className="text-ok">✓</span> : <span className="text-bad">✗</span>}
               </td>
@@ -82,7 +82,7 @@ export function ResultsTable({ rows }: { rows: Row[] }) {
               <td className="pr-4 pl-3">
                 {r.reputation ? (
                   <>
-                    <span className={`inline-flex rounded px-1.5 py-0.5 text-xs font-medium ${REPUTATION[r.reputation.status].className}`}>
+                    <span className={`text-sm font-medium ${REPUTATION[r.reputation.status].className}`}>
                       {REPUTATION[r.reputation.status].text}
                     </span>
                     {r.reputation.reason && <span className="block text-xs text-fg-muted">{r.reputation.reason}</span>}
@@ -104,18 +104,18 @@ export function RequestLog({ calls }: { calls: Call[] }) {
     return <p className="px-4 py-6 text-center text-sm text-fg-muted">Run a check and every request appears here.</p>;
   }
   return (
-    <ol className="max-h-72 divide-y divide-line-soft overflow-y-auto">
+    <ol className="max-h-72 overflow-y-auto pb-2">
       {calls.map((c) => {
         const info = c.service in byKey ? byKey[c.service as ServiceKey] : undefined;
         return (
           <li key={c.id} className="flex items-center gap-3 px-4 py-2 text-xs">
-            <span className={`num w-10 shrink-0 font-medium ${c.ok ? 'text-ok' : 'text-bad'}`}>{c.status || 'ERR'}</span>
-            <span className="num w-11 shrink-0 text-fg-muted">{c.method}</span>
+            <span className={`num w-12 shrink-0 font-medium ${c.ok ? 'text-ok' : 'text-bad'}`}>{c.ok ? '✓' : '✕'} {c.status || 'ERR'}</span>
+            <span className="code w-10 shrink-0 text-fg-muted">{c.method}</span>
             <span className="min-w-0 flex-1">
-              <span className="num block truncate text-fg-soft">{c.path.split('?')[0]}</span>
-              <span className="num block truncate text-fg-muted">
+              <span className="code block truncate text-fg-soft">{c.path.split('?')[0]}</span>
+              <span className="block truncate text-fg-muted">
                 {c.upstream ? `→ ${c.upstream.replace(/^https?:\/\//, '').replace(/\/$/, '')}` : c.error ? c.error : '→ gateway'}
-                {info && <span style={{ color: LANGUAGES[info.language].color }}> · {LANGUAGES[info.language].label.split(' · ')[0]}</span>}
+                {info && <> · {LANGUAGES[info.language].label.split(' · ')[0]}</>}
               </span>
             </span>
             <span className="num shrink-0 text-right text-fg-soft">
@@ -155,7 +155,7 @@ export function SaveLoad({
         {savedId && (
           <button
             type="button"
-            className="num inline-flex h-9 min-w-0 items-center gap-2 rounded-lg bg-panel-2 px-3 text-xs text-fg-soft hover:text-fg"
+            className="code inline-flex h-9 min-w-0 items-center gap-2 rounded-md bg-panel-2 px-3 text-xs text-fg-soft hover:text-fg"
             onClick={() => navigator.clipboard?.writeText(savedId).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}
             title="Copy ID"
           >
@@ -171,7 +171,7 @@ export function SaveLoad({
           if (id.trim()) onLoad(id.trim());
         }}
       >
-        <input className="field num h-9" placeholder="Paste a saved ID" aria-label="Saved list ID" value={id} onChange={(e) => setId(e.target.value)} />
+        <input className="field code h-9" placeholder="Paste a saved ID" aria-label="Saved list ID" value={id} onChange={(e) => setId(e.target.value)} />
         <button type="submit" className="btn btn-ghost shrink-0" disabled={!id.trim() || busy}>
           Load
         </button>
@@ -195,13 +195,11 @@ export function MonitorCard({ run }: { run?: MonitorRun | null }) {
         </span>
         <span className="text-fg-muted"> · avg {run.summary.avgResponseTime} · at {when}</span>
       </p>
-      <ul className="mt-3 flex flex-wrap gap-1.5">
+      <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
         {run.results.map((r) => (
-          <li
-            key={r.service}
-            className={`num rounded px-1.5 py-0.5 text-[11px] ${r.status === 'success' ? 'bg-emerald-400/10 text-ok' : 'bg-red-400/10 text-bad'}`}
-          >
-            {r.service} {r.responseTime}
+          <li key={r.service} className="flex justify-between gap-2">
+            <span className="text-fg-soft">{r.service}</span>
+            <span className={`num ${r.status === 'success' ? 'text-ok' : 'text-bad'}`}>{r.status === 'success' ? r.responseTime : 'failed'}</span>
           </li>
         ))}
       </ul>
